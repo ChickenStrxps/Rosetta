@@ -1,0 +1,8 @@
+fn square(x: i64) -> i64 = x * x
+
+fn main() =
+  let a = 7
+  let b = square(a) + 2 * a - 1
+  print(b)
+  print(b / 4)
+  print(b % 4)

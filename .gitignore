@@ -1,0 +1,15 @@
+/*
+!/.gitignore
+!/.gitattributes
+!/.github
+!/AGENTS.md
+!/CLAUDE.md
+!/CONTRIBUTING.md
+!/NOTICE.md
+!/README.md
+!/package.json
+!/conformance
+!/docs
+!/src
+!/tests
+!/tools
