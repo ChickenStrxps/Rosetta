@@ -33,6 +33,7 @@ the core IR, the integer or float semantics, or the measures themselves.
 | A | First-pass agent success on held-out tasks, Rosetta minus direct target | +15 points or better |
 | K | Compile time for the full suite | under 2 s |
 | R | Run time of benchmarks against the hand-written reference | within 1.5x on every target |
+| G | Agreement check time: fully cached / cold, whole suite, all targets | under 50 ms / under 2 s |
 
 ## M0. Foundations
 
@@ -116,9 +117,28 @@ all five.
       error value, shifts). Check: all five targets agree.
 - [ ] 4.3 Float formatting identical everywhere (shortest round-trip).
       Check: `conformance/*-float-*` on all targets.
-- [ ] 4.4 Fuzzer: generate random well-typed programs, run the IR
-      interpreter and every target, and report the first disagreement.
-      Check: 10,000 programs with no disagreement in CI nightly.
+- [ ] 4.4 Agreement table: `tools/agree.mjs` fills a table of programs ×
+      targets (IR interpreter included) with a 64-bit hash of each
+      program's printed output. Every row must hold one value; a split row
+      names the targets that disagree and prints the first differing line.
+      Built for speed:
+      - **One process per target, not per program.** All programs are
+        batched into one JVM, one BEAM, one Luau and one Node run, so
+        start-up (often 0.3–1 s for the JVM and BEAM) is paid once.
+      - **Hashes stream back** as a flat typed array; comparing a row is one
+        integer compare per target, with no text kept unless a row splits.
+      - **Cache by content.** Each cell is keyed by the program's core IR
+        hash plus the backend's version hash. Unchanged cells are never
+        rerun, so a typical edit reruns only the rows it touched.
+      Check: a planted wrong result in one target is reported on the right
+      row. Budget, measured and recorded in `docs/metrics.json` as `G`:
+      under 50 ms for a fully cached suite, under 2 s for a cold run of
+      the whole suite on all targets.
+- [ ] 4.5 Fuzzer on the table: generate random well-typed programs from a
+      seed, add them as rows, and shrink any split row to the smallest
+      program that still splits. Check: a planted backend bug is found and
+      shrunk to under 10 lines. Budget: 500 programs on every push in
+      under 10 s, 10,000 nightly.
 
 **Gate:** 60 programs, C at 100% on JS, Luau, Java, Elixir.
 
@@ -143,11 +163,10 @@ so the finish line is numbers checked against numbers, not hand-typed output.
       Check: each test fails on a deliberately wrong reference (swapped
       operands, a transposed result, an off-by-one row) before any backend
       exists, which proves the test can catch errors.
-- [ ] 5.0b Cross-target result matrix: `tools/agree.mjs` runs each matrix
-      program on every target and fills a table of programs × targets with
-      a hash of the printed numbers. Every row must have one value. A row
-      that splits names the targets that disagree. Check: a planted
-      rounding difference in one target is reported on the right row.
+- [ ] 5.0b Matrix rows in the agreement table (4.4): every 5.0 test and
+      matrix benchmark is a row, so all five targets are compared on every
+      run within the same cached budget. Check: a planted rounding
+      difference in one target splits the right row.
 - [ ] 5.1 `vec[n]` and `mat[r, c]` types with shapes checked at compile
       time where known. Check: shape mismatch is a compile error.
 - [ ] 5.2 Whole-array expressions (`a + b`, `a * 2.0`, `map`, `fold`,
