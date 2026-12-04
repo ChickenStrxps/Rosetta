@@ -124,6 +124,30 @@ all five.
 
 ## M5. Arrays, vectors and matrices
 
+Matrices get their own tests before any matrix code is written. Matrix maths
+can check itself: known identities turn one result into many cheap checks,
+so the finish line is numbers checked against numbers, not hand-typed output.
+
+- [ ] 5.0 Matrix self-tests in `conformance/mat/`, written first. Each test
+      builds random matrices from a fixed seed and checks identities with
+      a stated tolerance, printing only `ok` or the first failing case:
+      - `A * I = A`, `transpose(transpose(A)) = A`,
+        `transpose(A * B) = transpose(B) * transpose(A)`
+      - `(A * B) * C = (A * (B * C))` within 1e-9 relative
+      - `A + B = B + A`, `k * (A + B) = k * A + k * B`
+      - a rotation `R` gives `R * transpose(R) = I` and keeps vector length
+      - `dot(a, b) = sum(a * b)`, and fused and unfused forms agree exactly
+      - Freivalds check: for `C = A * B`, a random vector `x` gives
+        `A * (B * x) = C * x`. This costs O(n²) instead of O(n³), so large
+        products are verified quickly, repeated with 3 vectors.
+      Check: each test fails on a deliberately wrong reference (swapped
+      operands, a transposed result, an off-by-one row) before any backend
+      exists, which proves the test can catch errors.
+- [ ] 5.0b Cross-target result matrix: `tools/agree.mjs` runs each matrix
+      program on every target and fills a table of programs × targets with
+      a hash of the printed numbers. Every row must have one value. A row
+      that splits names the targets that disagree. Check: a planted
+      rounding difference in one target is reported on the right row.
 - [ ] 5.1 `vec[n]` and `mat[r, c]` types with shapes checked at compile
       time where known. Check: shape mismatch is a compile error.
 - [ ] 5.2 Whole-array expressions (`a + b`, `a * 2.0`, `map`, `fold`,
@@ -135,7 +159,8 @@ all five.
       primitive and typed arrays, SIMD (SSE2) in assembly for `f64` adds.
       Check: R within 1.5x of the hand-written reference.
 
-**Gate:** matrix benchmarks within 1.5x on every target.
+**Gate:** every 5.0 self-test passes on every target, the result matrix
+has no split rows, and matrix benchmarks run within 1.5x on every target.
 
 ## M6. Modules and libraries
 
