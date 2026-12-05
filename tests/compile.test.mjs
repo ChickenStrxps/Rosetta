@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { formatError } from "../src/front.mjs";
 import { compile } from "../src/compile.mjs";
 
 const run = (src) => { const out = []; new Function("$collect", compile(src, "js", { out: "$collect" }))((s) => out.push(s)); return out; };
@@ -18,4 +19,12 @@ test("both targets compile every construct", () => {
   const src = "fn f(r) = if r.a > 0 then [r.a] ++ [2] else []\nfn main() =\n  let g = fn(x) = x * 2.0\n  print(map(f({a: 1}), g))\n";
   assert.deepEqual(run(src), ["[2, 4]"]);
   assert.match(compile(src, "luau"), /rt_cat/);
+});
+
+test("errors point at the cause with a column, a caret and a hint", () => {
+  const show = (src) => { try { compile(src, "js"); } catch (e) { return formatError(e, src, "t.rsa"); } };
+  assert.equal(show("fn main() =\n  let x = [1, 2\n  print(x)\n"), "t.rsa:2:11: '[' is never closed\n    let x = [1, 2\n            ^");
+  assert.match(show("fn main() = print((1 + 2])\n"), /^t\.rsa:1:25: '\]' does not match '\(' opened on line 1/);
+  assert.match(show("fn main() = print(lenn([1]))\n"), /^t\.rsa:1:19: 'lenn' is not defined; did you mean 'len'\?/);
+  assert.match(show("fn main() = print(zzzzzz)\n"), /'zzzzzz' is not defined\n/);
 });

@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, watch } from "node:fs";
 import { basename } from "node:path";
 import { compile } from "../src/compile.mjs";
+import { formatError } from "../src/front.mjs";
 
 const [cmd, file, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(n); return i < 0 ? null : rest[i + 1]; };
@@ -32,9 +33,9 @@ try {
     if ((flag("--target") || "js") !== "js") { process.stdout.write(code); }
     else new Function(code)();
   } else if (cmd === "watch") {
-    const go = () => { try { console.log(build()); } catch (e) { console.error(e.message); } };
+    const go = () => { try { console.log(build()); } catch (e) { console.error(formatError(e, readFileSync(file, "utf8"), file)); } };
     go();
     let timer;
     watch(file, () => { clearTimeout(timer); timer = setTimeout(go, 15); });
   } else { console.error(usage); process.exit(2); }
-} catch (e) { console.error(e.message); process.exit(1); }
+} catch (e) { console.error(formatError(e, readFileSync(file, "utf8"), file)); process.exit(1); }

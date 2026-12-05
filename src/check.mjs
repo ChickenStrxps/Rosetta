@@ -3,7 +3,7 @@
 // str, bool, arr, rec, fn, unit or any) so backends can pick integer or
 // float division and print numbers the same way on every target.
 // Full inference arrives with roadmap M2.
-import { RosettaError } from "./front.mjs";
+import { RosettaError, nearest } from "./front.mjs";
 
 export const BUILTINS = {
   print: { n: 1, ty: "unit" }, str: { n: 1, ty: "str" }, len: { n: 1, ty: "int" },
@@ -21,6 +21,10 @@ const num = (t) => t === "int" || t === "float";
 
 export function check(prog) {
   const fns = new Map();
+  const undef = (name, local, line, col) => {
+    const near = nearest(name, [...local, ...fns.keys(), ...Object.keys(BUILTINS)]);
+    return new RosettaError(`'${name}' is not defined${near ? `; did you mean '${near}'?` : ""}`, line, col);
+  };
   for (const f of prog.fns) {
     if (fns.has(f.name)) throw new RosettaError(`function '${f.name}' is defined twice`, f.at);
     if (BUILTINS[f.name]) throw new RosettaError(`'${f.name}' is a built-in; pick another name`, f.at);
@@ -51,7 +55,7 @@ export function check(prog) {
       case "name":
         if (env.has(e.name)) return env.get(e.name);
         if (fns.has(e.name) || BUILTINS[e.name]) return "fn";
-        throw new RosettaError(`'${e.name}' is not defined`, e.at);
+        throw undef(e.name, [...env.keys()], e.at, e.col);
       case "block": {
         const inner = new Map(env);
         for (const s of e.stmts) {
@@ -92,9 +96,9 @@ export function check(prog) {
         if (e.fn.k === "name" && !env.has(e.fn.name)) {
           const b = BUILTINS[e.fn.name];
           const f = fns.get(e.fn.name);
-          if (!b && !f) throw new RosettaError(`'${e.fn.name}' is not defined`, e.at);
+          if (!b && !f) throw undef(e.fn.name, [...env.keys()], e.at, e.fn.col);
           const n = b ? b.n : f.params.length;
-          if (e.args.length !== n) throw new RosettaError(`'${e.fn.name}' takes ${n} argument${n === 1 ? "" : "s"}, got ${e.args.length}`, e.at);
+          if (e.args.length !== n) throw new RosettaError(`'${e.fn.name}' takes ${n} argument${n === 1 ? "" : "s"}, got ${e.args.length}`, e.at, e.fn.col);
           e.fn.ty = "fn";
           if (b) {
             if (["abs", "min", "max"].includes(e.fn.name)) return e.args.every((x) => x.ty === "int") ? "int" : e.args.some((x) => x.ty === "float") ? "float" : "any";
