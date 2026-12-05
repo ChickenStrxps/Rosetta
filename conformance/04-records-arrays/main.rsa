@@ -1,0 +1,11 @@
+fn area(r) = r.w * r.h
+
+fn main() =
+  let rs = [{w: 2, h: 3}, {w: 4, h: 5}]
+  print(map(rs, area))
+  print(rs[1])
+  print(sum(map(rs, area)))
+  print("count: " ++ len(rs))
+  print(filter(range(10), fn(x) = x % 3 == 0))
+  print(fold(range(5), 0, fn(s, x) = s + x * x))
+  print([1, 2] ++ [3])
