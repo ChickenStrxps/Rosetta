@@ -1,0 +1,177 @@
+-- Kenworth W900L with a 72 in AeroCab sleeper, pulling a 53 ft dry van.
+-- Written in Rosetta; `node <rosetta>/bin/rosetta.mjs build w900.rsa --js w900.js --mockup`
+-- regenerates w900.js. Lengths are inches here and scale to studs (1 stud = 1 ft); front is -Z.
+-- Published: 130 in BBC (Kenworth W900L page; Wikipedia "Kenworth W900"), 255 in wheelbase
+-- (2027 W900L dealer listing, truckpaper.com 257800417). Trailer: 53 ft long, 102 in wide,
+-- 13 ft 6 in high on a 47 in fifth wheel, kingpin 36 in from the front (Utility Trailer dry van
+-- specifications, utilitytrailer.com/dry-vans/specifications). Trailer tyres Goodyear 11R22.5,
+-- 41.8 in by 10.9 in (goodyear.net data page). Everything else is traced from Wikimedia Commons
+-- photos of a 2020s W900L AeroCab (CC BY-SA): 43.8 in drive tyres, 98 in bumper, 150 in stacks.
+
+fn inch() = 1.0 / 12.0
+fn v(x, y, z) = [x * inch(), y * inch(), z * inch()]
+fn pt(p) = if len(p) == 3 then [p[0] * inch(), p[1] * inch(), 1] else [p[0] * inch(), p[1] * inch()]
+
+-- Palette: silver cab and hood, sage fenders as in the reference, chrome brightwork.
+fn paint() = "#c9cdd0"
+fn sage() = "#7d918b"
+fn chrome() = "#d3dade"
+fn black() = "#1c1e21"
+fn glass() = "#1d2a31"
+fn amber() = "#f08a1c"
+fn red() = "#b3232a"
+fn white() = "#eef0f1"
+fn alu() = "#b9bfc4"
+
+fn part(shape, name, pos, size, color, mat, mirror) =
+  {shape: shape, name: name, pos: pos, size: size, color: color, material: mat, mirror: mirror, rot: [0, 0, 0]}
+fn box(name, pos, size, color, mat) = part("box", name, v(pos[0], pos[1], pos[2]), v(size[0], size[1], size[2]), color, mat, false)
+fn pair(name, pos, size, color, mat) = part("box", name, v(pos[0], pos[1], pos[2]), v(size[0], size[1], size[2]), color, mat, true)
+-- Cylinders run along X; `turn` gives [pitch, yaw, roll] in degrees.
+fn cyl(name, pos, d, depth, color, mat, mirror, turn) =
+  {shape: "cylinder", name: name, pos: v(pos[0], pos[1], pos[2]), size: v(depth, d, d), color: color, material: mat, mirror: mirror, rot: turn}
+fn body(name, profile, width, x, color, mat, round, mirror) =
+  {shape: "body", name: name, profile: map(profile, pt), width: width * inch(), pos: v(x, 0, 0), color: color, material: mat, round: round, mirror: mirror}
+fn wheel(name, x, y, z, d, w, rim) =
+  {shape: "wheel", name: name, pos: v(x, y, z), d: d * inch(), w: w * inch(), rimD: rim * inch(), rim: "#cfd6da", mirror: true, dims: true}
+
+-- Points on a circle around (cz, cy), from angle a0 to a1 (0 = front, pi = rear).
+fn arc(cz, cy, r, a0, a1, n) =
+  map(range(n + 1), fn(i) = [cz - r * cos(a0 + (a1 - a0) * i / n), cy + r * sin(a0 + (a1 - a0) * i / n)])
+fn rev(xs) = map(range(len(xs)), fn(i) = xs[len(xs) - 1 - i])
+
+-- Tractor layout: front axle at -WB/2, drive tandem centre at +WB/2.
+fn wb() = 255.0
+fn fa() = 0.0 - wb() / 2.0
+fn tc() = wb() / 2.0
+fn spread() = 52.0
+fn tyre() = 43.8
+fn bumper() = fa() - 38.5
+fn bbc() = bumper() + 130.0
+fn kingpin() = tc() - 12.0
+
+fn hood() = [[bumper() + 6.0, 36.0, 1], [bumper() + 6.0, 79.0], [bumper() + 8.0, 81.0], [bumper() + 40.0, 82.0], [bumper() + 78.0, 83.5, 1], [bumper() + 78.0, 40.0, 1]]
+fn cab() = [[bumper() + 78.0, 44.0, 1], [bumper() + 78.0, 84.0, 1], [bumper() + 88.0, 109.0, 1], [bumper() + 90.0, 110.0, 1], [bbc() - 2.0, 110.0, 1], [bbc(), 108.0, 1], [bbc(), 44.0, 1]]
+fn sleeper() = [[bbc() + 2.0, 44.0, 1], [bbc() + 2.0, 108.0, 1], [bbc() + 10.0, 116.0, 1], [bbc() + 18.0, 118.0, 1], [bbc() + 71.0, 118.0, 1], [bbc() + 74.0, 115.0, 1], [bbc() + 74.0, 44.0, 1]]
+fn fender() =
+  [[bumper() + 8.0, 33.0, 1], [bumper() + 8.0, 50.0, 1]]
+    ++ arc(fa(), tyre() / 2.0, 33.0, 1.05, 2.95, 10)
+    ++ rev(arc(fa(), tyre() / 2.0, 26.0, 0.3, 2.95, 10))
+fn windshield() = [[bumper() + 78.6, 86.0, 1], [bumper() + 84.6, 106.0, 1], [bumper() + 85.6, 106.0, 1], [bumper() + 79.6, 86.0, 1]]
+
+fn tractor_body() = [
+  body("Hood", hood(), 46.0, 0.0, paint(), "paint", 0.25, false),
+  body("Cab", cab(), 78.0, 0.0, paint(), "paint", 0.2, false),
+  body("AeroCab sleeper", sleeper(), 80.0, 0.0, paint(), "paint", 0.25, false),
+  body("Front fender", fender(), 25.0, 35.5, sage(), "paint", 0.15, true),
+  body("Windshield", windshield(), 72.0, 0.0, glass(), "glass", 0.05, false),
+  box("Windshield divider", [0.0, 96.0, bumper() + 82.0], [2.0, 21.0, 1.5], chrome(), "plastic"),
+  box("Drop visor", [0.0, 109.0, bumper() + 84.0], [74.0, 4.0, 8.0], paint(), "paint"),
+  pair("Door glass", [39.1, 96.0, bumper() + 102.0], [0.4, 18.0, 24.0], glass(), "glass"),
+  pair("Door seam", [39.05, 76.0, bumper() + 92.0], [0.3, 62.0, 0.6], black(), "plastic"),
+  pair("Door handle", [39.3, 82.0, bumper() + 120.0], [0.6, 1.5, 5.0], chrome(), "plastic"),
+  pair("Sleeper window", [40.1, 91.0, bbc() + 18.0], [0.4, 16.0, 14.0], glass(), "glass"),
+  pair("Sleeper door", [40.05, 70.0, bbc() + 18.0], [0.3, 20.0, 18.0], black(), "plastic"),
+  pair("Hood script", [23.1, 70.0, bumper() + 25.0], [0.4, 3.0, 16.0], chrome(), "plastic"),
+  box("Cab floor", [0.0, 42.0, bumper() + 150.0], [76.0, 4.0, 145.0], black(), "plastic")
+]
+
+fn grille() = [
+  box("Grille surround", [0.0, 57.5, bumper() + 5.0], [46.0, 47.0, 3.0], chrome(), "plastic"),
+  box("Radiator core", [0.0, 56.0, bumper() + 4.0], [38.0, 37.0, 1.0], black(), "plastic"),
+  box("Grille crown", [0.0, 78.5, bumper() + 4.5], [42.0, 5.0, 2.5], chrome(), "plastic"),
+  box("Kenworth emblem", [0.0, 80.0, bumper() + 3.0], [4.0, 8.0, 1.0], red(), "paint")
+] ++ map(range(9), fn(i) = box("Grille bar", [-16.0 + i * 4.0, 56.0, bumper() + 3.2], [0.8, 37.0, 0.8], chrome(), "plastic"))
+
+fn front_end() = [
+  box("Front bumper", [0.0, 24.0, bumper() + 4.0], [98.0, 18.0, 8.0], chrome(), "plastic"),
+  pair("Bumper end light", [48.0, 18.0, bumper() + 0.5], [1.5, 2.0, 1.5], amber(), "neon"),
+  pair("Headlamp bezel", [35.5, 46.5, bumper() + 7.6], [15.0, 6.5, 0.8], chrome(), "plastic"),
+  pair("Headlamp inner", [32.0, 46.5, bumper() + 7.2], [6.0, 4.5, 0.4], "#eef6ff", "neon"),
+  pair("Headlamp outer", [39.0, 46.5, bumper() + 7.2], [6.0, 4.5, 0.4], "#eef6ff", "neon"),
+  pair("Turn strip", [35.5, 42.8, bumper() + 7.4], [12.0, 0.8, 0.4], amber(), "neon"),
+  cyl("Air cleaner", [33.0, 68.0, bumper() + 70.0], 14.0, 30.0, chrome(), "plastic", true, [0, 0, 90]),
+  cyl("Air cleaner cap", [33.0, 83.5, bumper() + 70.0], 13.0, 1.5, alu(), "metal", true, [0, 0, 90]),
+  cyl("Intake elbow", [28.0, 76.0, bumper() + 70.0], 6.0, 6.0, black(), "plastic", true, [0, 0, 0])
+] ++ map(range(5), fn(i) = box("Cab marker", [-24.0 + i * 12.0, 112.0, bumper() + 84.0], [3.0, 2.0, 2.0], amber(), "neon"))
+
+fn brightwork() = [
+  cyl("Exhaust stack", [45.0, 103.0, bbc() + 4.0], 7.0, 92.0, chrome(), "plastic", true, [0, 0, 90]),
+  cyl("Stack tip", [45.0, 149.0, bbc() + 4.0], 7.6, 2.0, chrome(), "plastic", true, [0, 0, 90]),
+  pair("Stack heat shield", [44.0, 84.0, bbc() + 4.0], [4.0, 46.0, 9.0], chrome(), "plastic"),
+  pair("West Coast mirror", [47.0, 90.0, bumper() + 90.0], [2.5, 20.0, 7.0], chrome(), "plastic"),
+  pair("Mirror arm", [43.0, 90.0, bumper() + 90.0], [7.0, 1.0, 1.0], chrome(), "plastic"),
+  pair("Battery and step box", [41.0, 24.0, bbc() - 26.0], [12.0, 20.0, 38.0], chrome(), "plastic"),
+  pair("Step tread", [47.2, 30.0, bbc() - 26.0], [0.6, 1.0, 34.0], black(), "plastic"),
+  cyl("Fuel tank", [36.5, 23.0, bbc() + 40.0], 25.0, 60.0, chrome(), "plastic", true, [0, 90, 0]),
+  pair("Tank strap front", [36.5, 23.0, bbc() + 22.0], [26.0, 26.0, 1.5], black(), "plastic"),
+  pair("Tank strap rear", [36.5, 23.0, bbc() + 58.0], [26.0, 26.0, 1.5], black(), "plastic"),
+  pair("Cab skirt light", [40.5, 36.0, bbc() - 10.0], [0.6, 1.0, 3.0], amber(), "neon")
+]
+
+fn chassis() = [
+  pair("Frame rail", [17.0, 35.0, (bumper() + tc() + 50.0) / 2.0], [3.0, 10.0, tc() + 50.0 - bumper() - 8.0], black(), "plastic"),
+  box("Fifth wheel", [0.0, 45.5, kingpin()], [36.0, 3.0, 34.0], black(), "metal"),
+  box("Deck plate", [0.0, 41.0, kingpin() - 30.0], [34.0, 1.0, 26.0], alu(), "metal"),
+  pair("Mud flap", [43.5, 20.0, tc() + 46.0], [12.0, 26.0, 0.6], black(), "rubber"),
+  pair("Flap weight", [43.5, 9.0, tc() + 45.6], [12.0, 3.0, 0.8], chrome(), "plastic"),
+  pair("Rear light bar", [30.0, 34.0, tc() + 47.0], [10.0, 3.0, 1.0], red(), "neon"),
+  box("Drive axle housing", [0.0, tyre() / 2.0, tc() - spread() / 2.0], [70.0, 7.0, 7.0], black(), "metal"),
+  box("Drive axle housing", [0.0, tyre() / 2.0, tc() + spread() / 2.0], [70.0, 7.0, 7.0], black(), "metal"),
+  box("Front axle beam", [0.0, tyre() / 2.0 + 2.0, fa()], [70.0, 5.0, 5.0], black(), "metal"),
+  wheel("Steer tyre", 39.0, tyre() / 2.0, fa(), tyre(), 11.0, 24.5),
+  wheel("Drive tyre outer", 43.5, tyre() / 2.0, tc() - spread() / 2.0, tyre(), 11.0, 24.5),
+  wheel("Drive tyre inner", 31.0, tyre() / 2.0, tc() - spread() / 2.0, tyre(), 11.0, 24.5),
+  wheel("Drive tyre outer", 43.5, tyre() / 2.0, tc() + spread() / 2.0, tyre(), 11.0, 24.5),
+  wheel("Drive tyre inner", 31.0, tyre() / 2.0, tc() + spread() / 2.0, tyre(), 11.0, 24.5)
+]
+
+fn tractor() = concat([tractor_body(), grille(), front_end(), brightwork(), chassis()])
+
+-- 53 ft dry van: kingpin 36 in behind its nose, rear tandem 40 ft behind the kingpin.
+fn tf() = kingpin() - 36.0
+fn tlen() = 636.0
+fn tr() = tf() + tlen()
+fn ttyre() = 41.8
+fn taxle() = kingpin() + 480.0
+fn tspread() = 49.0
+fn van() = [[tf(), 47.0, 1], [tf(), 162.0, 1], [tr(), 162.0, 1], [tr(), 47.0, 1]]
+
+fn trailer() = [
+  body("Van body", van(), 102.0, 0.0, white(), "paint", 0.12, false),
+  pair("Top rail", [50.9, 160.5, (tf() + tr()) / 2.0], [0.6, 3.0, tlen()], alu(), "metal"),
+  pair("Bottom rail", [50.9, 49.0, (tf() + tr()) / 2.0], [0.8, 4.0, tlen()], alu(), "metal"),
+  box("Upper coupler", [0.0, 46.5, tf() + 48.0], [90.0, 1.0, 96.0], black(), "metal"),
+  pair("Landing leg", [38.0, 26.0, tf() + 96.0], [4.0, 40.0, 4.0], black(), "metal"),
+  pair("Sand shoe", [38.0, 4.0, tf() + 96.0], [9.0, 2.0, 9.0], black(), "metal"),
+  box("Landing gear crossbrace", [0.0, 38.0, tf() + 96.0], [76.0, 2.0, 2.0], black(), "metal"),
+  pair("Side skirt", [50.0, 31.0, (tf() + 110.0 + taxle() - tspread() - 30.0) / 2.0], [0.6, 30.0, taxle() - tspread() - 30.0 - tf() - 110.0], "#d5d9dc", "plastic"),
+  pair("Slider rail", [17.0, 41.0, taxle() - tspread() / 2.0], [4.0, 8.0, 110.0], black(), "metal"),
+  box("Trailer axle", [0.0, ttyre() / 2.0, taxle() - tspread()], [72.0, 6.0, 6.0], black(), "metal"),
+  box("Trailer axle", [0.0, ttyre() / 2.0, taxle()], [72.0, 6.0, 6.0], black(), "metal"),
+  wheel("Trailer tyre outer", 45.0, ttyre() / 2.0, taxle() - tspread(), ttyre(), 10.9, 22.5),
+  wheel("Trailer tyre inner", 32.5, ttyre() / 2.0, taxle() - tspread(), ttyre(), 10.9, 22.5),
+  wheel("Trailer tyre outer", 45.0, ttyre() / 2.0, taxle(), ttyre(), 10.9, 22.5),
+  wheel("Trailer tyre inner", 32.5, ttyre() / 2.0, taxle(), ttyre(), 10.9, 22.5),
+  pair("Trailer mud flap", [44.0, 18.0, taxle() + 30.0], [14.0, 24.0, 0.6], black(), "rubber"),
+  box("Rear impact guard", [0.0, 21.0, tr() - 6.0], [90.0, 5.0, 5.0], black(), "metal"),
+  pair("Guard post", [26.0, 34.0, tr() - 6.0], [4.0, 24.0, 4.0], black(), "metal"),
+  box("Rear sill", [0.0, 50.0, tr() + 0.3], [100.0, 6.0, 1.0], alu(), "metal"),
+  box("Rear header", [0.0, 158.0, tr() + 0.3], [100.0, 6.0, 1.0], alu(), "metal"),
+  box("Door split", [0.0, 104.0, tr() + 0.4], [0.8, 104.0, 0.6], black(), "plastic"),
+  pair("Tail lamp", [40.0, 44.0, tr() + 0.6], [6.0, 3.0, 0.6], red(), "neon"),
+  pair("Rear marker", [49.0, 158.0, tr() + 0.6], [1.5, 1.5, 0.6], red(), "neon")
+] ++ map(range(4), fn(i) = pair("Door lock rod", [6.0 + i * 13.0, 104.0, tr() + 0.6], [1.0, 100.0, 1.0], chrome(), "plastic"))
+  ++ map(range(20), fn(i) = pair("Conspicuity tape", [51.0, 52.0, tf() + 30.0 + i * 30.0], [0.3, 2.0, 12.0], if i % 2 == 0 then red() else white(), "neon"))
+  ++ map(range(5), fn(i) = pair("Side marker", [51.0, 46.0, tf() + 20.0 + i * 140.0], [0.4, 1.5, 2.5], amber(), "neon"))
+
+fn mockup(scale) = [
+  {id: "w900", name: "Kenworth W900L AeroCab", issue: 0, budget: 1400,
+    note: "Long square hood, chrome grille, round air cleaners, twin stacks and a 72 in AeroCab.",
+    dims: {length: (tc() + spread() / 2.0 + 21.0 - bumper()) * inch(), width: 98.0 * inch(), height: 151.0 * inch(), wheelbase: (wb() + spread() / 2.0) * inch()},
+    parts: tractor()},
+  {id: "w900-53", name: "Kenworth W900L with 53 ft dry van", issue: 0, budget: 2000,
+    note: "Tractor coupled to a 53 ft van on a 47 in fifth wheel.",
+    dims: {length: (tr() - bumper()) * inch(), width: 102.0 * inch(), height: 162.0 * inch(), wheelbase: (taxle() - fa()) * inch()},
+    parts: tractor() ++ trailer()}
+]
