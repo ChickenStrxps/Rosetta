@@ -9,9 +9,15 @@ program once and compile it to **Luau, JavaScript, Java, Elixir and x86-64
 assembly**. One shared conformance suite decides what every program means,
 so all five outputs agree.
 
-> **Status:** early. The design and the roadmap are written and the
-> conformance suite has started. The compiler is being built step by step;
+> **Status:** early. A first slice compiles functions, `let`, `if`, lambdas,
+> arrays and records to JavaScript and Luau, and the agreement table checks
+> every conformance program on both. Java, Elixir and assembly come later;
 > see [docs/ROADMAP.md](docs/ROADMAP.md).
+>
+> ```sh
+> node bin/rosetta.mjs build program.rsa --js out.js --luau out.luau
+> node tools/agree.mjs   # every program x every target
+> ```
 
 ## Why
 

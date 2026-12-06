@@ -1,0 +1,8 @@
+fn fib(n: i64) -> i64 = if n < 2 then n else fib(n - 1) + fib(n - 2)
+
+fn main() =
+  print(map(range(10), fib))
+  print(-7 / 2)
+  print(-7 % 2)
+  print(true and not false)
+  print(max(3, 9) - min(3, 9))

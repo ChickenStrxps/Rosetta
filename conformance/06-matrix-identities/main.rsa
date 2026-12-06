@@ -1,0 +1,27 @@
+-- Matrices check themselves: each line is an identity that must hold.
+fn dot(u, v) = sum(map(range(len(u)), fn(i) = u[i] * v[i]))
+fn matvec(a, x) = map(a, fn(row) = dot(row, x))
+fn transpose(a) = map(range(len(a[0])), fn(j) = map(a, fn(row) = row[j]))
+fn matmul(a, b) = map(a, fn(row) = matvec(transpose(b), row))
+fn ident(n) = map(range(n), fn(i) = map(range(n), fn(j) = if i == j then 1 else 0))
+fn gen(n, seed) = map(range(n), fn(i) = map(range(n), fn(j) = (i * 31 + j * 17 + seed) % 23 - 11))
+fn veq(a, b) = fold(range(len(a)), true, fn(ok, i) = ok and a[i] == b[i])
+fn meq(a, b) = fold(range(len(a)), true, fn(ok, i) = ok and veq(a[i], b[i]))
+
+-- Freivalds: A(Bx) = Cx checks C = AB in O(n^2) per vector.
+fn freivalds(a, b, c) =
+  let xs = [[1, -2, 3, 5, 0], [2, 7, -1, 1, 4], [-3, 1, 1, 2, -5]]
+  fold(xs, true, fn(ok, x) = ok and veq(matvec(a, matvec(b, x)), matvec(c, x)))
+
+fn main() =
+  let a = gen(5, 3)
+  let b = gen(5, 7)
+  let c = gen(5, 11)
+  print(dot([1, 2, 3], [4, 5, 6]))
+  print(meq(matmul(a, ident(5)), a))
+  print(meq(transpose(transpose(a)), a))
+  print(meq(transpose(matmul(a, b)), matmul(transpose(b), transpose(a))))
+  print(meq(matmul(matmul(a, b), c), matmul(a, matmul(b, c))))
+  print(freivalds(a, b, matmul(a, b)))
+  print(freivalds(a, b, matmul(b, a)))
+  print(freivalds(a, b, transpose(matmul(a, b))))
